@@ -6,7 +6,7 @@ go 1.26.0
 // compiler. go1.26.1 fixes a set of standard-library advisories
 // (GO-2026-4599, GO-2026-4600 and others) that govulncheck reports against
 // 1.26.0; 1.26.8 is the current patch.
-toolchain go1.27.2
+toolchain go1.27.4
 
 require (
 	github.com/expr-lang/expr v1.17.8
