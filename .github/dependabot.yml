@@ -11,10 +11,9 @@ updates:
     schedule:
       interval: weekly
     groups:
-      # Patch bumps rarely need individual review; batching keeps the noise
-      # proportional to the risk.
-      go-patch:
-        update-types: [patch]
+      # One weekly PR for every Go module update, so CI runs once.
+      gomod:
+        patterns: ["*"]
 
   - package-ecosystem: npm
     directory: /web
@@ -27,7 +26,10 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
 
   - package-ecosystem: docker
     directory: /
