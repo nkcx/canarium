@@ -28,10 +28,11 @@ state is called, whether an event reads as a sentence — rather than the
 components around it. That logic decides what an operator sees first
 during an outage, so it is worth pinning.
 
-CI runs on every branch, not just `main`. Container images are published
-only from `main` and from release tags; a branch builds the image for one
-architecture and discards it, which proves the Dockerfile still matches the
-sources without spending twenty minutes emulating arm64.
+CI tests pull requests, so open a draft one to get CI on work in progress.
+Pushes to `main` and release tags only build and publish the image; the tests
+already ran on the pull request. If you change the `Dockerfile`, build it
+locally first, or start the workflow by hand on your branch: that builds the
+image for one architecture and discards it.
 
 ## What this code is for
 
@@ -83,7 +84,9 @@ Releases are the container image; there are no other artefacts. In order:
    plus the status line at the top of `docs/SPEC.md`. `docs/UPGRADING.md`
    keeps its old numbers — those sections describe the releases they name.
 2. Add a `docs/UPGRADING.md` section for anything that changes behaviour.
-3. `make check`, push to `main`, and wait for CI to go green.
+3. `make check`, open a pull request, and merge it once CI is green. Bring
+   the branch up to date with `main` first, because nothing tests the merge
+   itself. Wait for the image build on `main` to pass.
 4. `git tag -a vX.Y.Z` and push the tag. CI publishes `X.Y.Z`, `X.Y` and
    `latest`, with an SBOM and signed provenance.
 5. Confirm before announcing:

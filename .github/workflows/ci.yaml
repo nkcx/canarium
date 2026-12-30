@@ -1,33 +1,42 @@
 name: CI
 
 on:
-  # Every branch, not just main. Twelve commits of hardening work sat on a
-  # branch that CI had never once looked at, because the only trigger was a
-  # push to main -- so the first time the suite would have run against any
-  # of it was after the merge, which is the one moment it is least useful.
+  # Tests run on the pull request, once. A push to main or a release tag
+  # only builds and publishes the image, so a change is tested before the
+  # merge and nothing is paid for twice. A branch without a pull request is
+  # not tested: open a draft one to get CI on work in progress.
   push:
-    branches: ["**"]
+    branches: [main]
     tags: ["v*"]
+    paths-ignore: ["docs/**", "*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
+
+# A newer push to a pull request or to main replaces the run before it. Release
+# tags each have their own group and are never cancelled.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: read
 
 jobs:
   test:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
 
       - uses: actions/setup-node@v7
         with:
-          node-version: "24.21"
+          node-version: "26.15"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -72,13 +81,14 @@ jobs:
           ./canarium validate -c examples/basic.yaml
 
   lint:
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-go@v7
         with:
-          go-version: "1.27.4"
+          go-version: "1.27.5"
           cache: true
 
       - uses: golangci/golangci-lint-action@v9
@@ -96,8 +106,12 @@ jobs:
 
   build-image:
     runs-on: ubuntu-latest
+    # On a push the tests were skipped, because they ran on the pull request.
+    # A manual run does test first, and a failure there stops the build.
     needs: [test, lint]
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: >-
+      !cancelled() && !failure() &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
       packages: write
@@ -105,10 +119,9 @@ jobs:
       id-token: write
       attestations: write
     env:
-      # Publishing belongs to main and to release tags. Now that CI runs on
-      # every branch, an unconditional push would have tagged whatever
-      # branch last built as :latest -- so a work-in-progress commit could
-      # become the image every deployment pulls.
+      # Publishing belongs to main and to release tags. A manual run on any
+      # other branch builds the image and throws it away, so work in progress
+      # can never become an image that deployments pull.
       PUBLISH: ${{ github.ref == 'refs/heads/main' || github.ref_type == 'tag' }}
     steps:
       - uses: actions/checkout@v7
@@ -149,10 +162,9 @@ jobs:
             type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=long
 
-      # On a branch: build for one architecture and throw the result away.
-      # That still proves the Dockerfile works against these sources, which
-      # is what a branch needs to know, without spending twenty minutes
-      # emulating arm64 and arm/v7 on every push.
+      # A manual run on a branch: build for one architecture and throw the
+      # result away. That proves the Dockerfile works against these sources
+      # without emulating arm64 and arm/v7.
       - name: Build image (branch check)
         if: env.PUBLISH != 'true'
         uses: docker/build-push-action@v7
