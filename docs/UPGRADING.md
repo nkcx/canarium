@@ -568,3 +568,28 @@ pin a version, move the pin to `0.1.6`.
 Dependabot offered Go 1.27.1. It is affected by the same ten; only 1.27.2
 fixes them. Worth knowing if you build Canarium yourself: check with
 `govulncheck ./...` rather than assuming the newest minor is safe.
+
+---
+
+## Security: upgrade from 0.1.6 or earlier
+
+0.1.6 was built on Go 1.27.2, which is affected by six standard-library
+vulnerabilities published since. Canarium calls the affected code in its own
+API server and in the transports that make HTTPS requests. 0.1.7 is built on
+Go 1.27.5, and `govulncheck` reports clean.
+
+It also updates the `expr` library, which evaluates template conditions.
+The older version could be made to use far more memory than its limit by a
+short crafted expression. Expressions come from your own configuration file,
+so this matters only if someone else can write to it.
+
+The frontend is now built with Node 26 and the image is based on Alpine 3.25.
+
+Nothing is required of you beyond pulling the new image:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+There are no configuration, schema or behaviour changes. If you pin a
+version, move the pin to `0.1.7`.
