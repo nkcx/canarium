@@ -7,10 +7,10 @@
 # static assets; running node under QEMU for a foreign target would be pure
 # waste.
 # ---------------------------------------------------------------------------
-# Node 24 is the current LTS. Dependabot proposed 26, which is still
-# "Current" -- a line that stops getting fixes the moment 28 ships. A build
-# toolchain is the last place to be on a release train that ends early.
-FROM --platform=$BUILDPLATFORM node:24.21-alpine AS frontend
+# Stay on an LTS line. Node 26 became LTS in October 2026, and 24 moved to
+# maintenance. A "Current" release stops getting fixes the moment the next
+# one ships, which is no place for a build toolchain.
+FROM --platform=$BUILDPLATFORM node:26.15-alpine AS frontend
 WORKDIR /app/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci
@@ -24,7 +24,7 @@ RUN npm run build
 # toolchain can cross-compile natively on the build host. This avoids
 # emulating the entire toolchain under QEMU for arm/arm64 targets.
 # ---------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS backend
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS backend
 
 ARG TARGETOS
 ARG TARGETARCH
@@ -59,7 +59,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # ---------------------------------------------------------------------------
 # Pinned to the series, not a patch: a rebuild should pick up security
 # fixes without waiting for someone to notice and bump a third digit.
-FROM alpine:3.24
+FROM alpine:3.25
 
 # ca-certificates: transports talk to HTTPS APIs (Proxmox, TrueNAS, OPNsense)
 # and must be able to verify their certificates.
